@@ -19,7 +19,7 @@ export async function analyzeMeal(input: {
   mediaType?: string;
   note?: string;
 }): Promise<MealAnalysis> {
-  const { data, error } = await supabase.functions.invoke("analyze-meal", { body: input });
+  const { data, error } = await supabase.functions.invoke("cc-analyze-meal", { body: input });
   if (error) throw new Error(await readError(error, "Não foi possível analisar a refeição."));
   return data.result as MealAnalysis;
 }
@@ -30,6 +30,6 @@ export async function familySignup(input: {
   name: string;
   code: string;
 }) {
-  const { error } = await supabase.functions.invoke("family-signup", { body: input });
+  const { error } = await supabase.functions.invoke("cc-family-signup", { body: input });
   if (error) throw new Error(await readError(error, "Não foi possível criar a conta."));
 }

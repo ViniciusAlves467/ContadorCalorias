@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Camera, Flame, Scale } from "lucide-react";
-import { useAuth } from "@/components/AuthProvider";
+import { isFamilyMember, useAuth } from "@/components/AuthProvider";
 import { ErrorBox, FullScreenLoader, Logo, Spinner, inputClass, primaryButton } from "@/components/ui";
 import { familySignup } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
@@ -33,12 +33,19 @@ export default function EntrarPage() {
       if (mode === "signup") {
         await familySignup({ email, password, name, code });
       }
-      const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
+      const { data, error: signInError } = await supabase.auth.signInWithPassword({ email, password });
       if (signInError) {
         throw new Error(
           signInError.message.includes("Invalid login")
             ? "E-mail ou senha incorretos."
             : signInError.message,
+        );
+      }
+      if (!(await isFamilyMember(data.user.id))) {
+        await supabase.auth.signOut();
+        setMode("signup");
+        throw new Error(
+          "Sua conta ainda não faz parte da família. Use \"Criar conta\" com o código da família e a mesma senha.",
         );
       }
       router.replace("/");

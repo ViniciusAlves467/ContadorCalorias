@@ -25,7 +25,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setProfile(null);
       return;
     }
-    const { data } = await supabase.from("profiles").select("*").eq("id", userId).maybeSingle();
+    // Só membros da família podem usar o app (o projeto Supabase é compartilhado)
+    if (!(await isFamilyMember(userId))) {
+      await supabase.auth.signOut();
+      setProfile(null);
+      return;
+    }
+    const { data } = await supabase.from("cc_profiles").select("*").eq("id", userId).maybeSingle();
     setProfile((data as Profile) ?? null);
   }, []);
 
@@ -65,6 +71,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       {children}
     </AuthContext.Provider>
   );
+}
+
+export async function isFamilyMember(userId: string) {
+  const { data } = await supabase.from("cc_members").select("user_id").eq("user_id", userId).maybeSingle();
+  return !!data;
 }
 
 export function useAuth() {

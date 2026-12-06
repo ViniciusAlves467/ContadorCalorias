@@ -66,7 +66,7 @@ function ProfileForm({ session, profile }: { session: Session; profile: Profile 
     if (energy && (energy.age < 10 || energy.age > 110)) return setError("Confira a data de nascimento.");
 
     setBusy(true);
-    const { error: upsertError } = await supabase.from("profiles").upsert({
+    const { error: upsertError } = await supabase.from("cc_profiles").upsert({
       id: session.user.id,
       name: name.trim(),
       sex,
@@ -81,7 +81,7 @@ function ProfileForm({ session, profile }: { session: Session; profile: Profile 
       return setError("Não foi possível salvar. " + upsertError.message);
     }
     if (!profile || Number(profile.weight_kg) !== w) {
-      await supabase.from("weight_logs").insert({ weight_kg: w });
+      await supabase.from("cc_weight_logs").insert({ weight_kg: w });
     }
     await refreshProfile();
     setBusy(false);

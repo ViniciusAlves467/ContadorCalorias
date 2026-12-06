@@ -43,7 +43,7 @@ function MealDetail({ meal, photoUrl, onClose, onChanged }: Props & { meal: Meal
     if (calories === null) return setError("Informe as calorias.");
     setBusy("save");
     const { error: err } = await supabase
-      .from("meals")
+      .from("cc_meals")
       .update({
         name: draft.name.trim() || meal.name,
         meal_type: draft.meal_type,
@@ -63,7 +63,7 @@ function MealDetail({ meal, photoUrl, onClose, onChanged }: Props & { meal: Meal
   async function remove() {
     if (!confirmDelete) return setConfirmDelete(true);
     setBusy("delete");
-    const { error: err } = await supabase.from("meals").delete().eq("id", meal.id);
+    const { error: err } = await supabase.from("cc_meals").delete().eq("id", meal.id);
     if (!err && meal.photo_path) {
       await supabase.storage.from(PHOTO_BUCKET).remove([meal.photo_path]);
     }

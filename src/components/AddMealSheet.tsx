@@ -130,7 +130,7 @@ function AddMealContent({ onClose, onSaved, day, userId }: Props) {
           .upload(photoPath, photo.blob, { contentType: "image/jpeg" });
         if (upErr) throw new Error("Falha ao enviar a foto: " + upErr.message);
       }
-      const { error: insErr } = await supabase.from("meals").insert({
+      const { error: insErr } = await supabase.from("cc_meals").insert({
         name: draft.name.trim() || analysis.meal_name,
         meal_type: draft.meal_type,
         eaten_at: new Date(draft.eaten_at).toISOString(),

@@ -1,10 +1,11 @@
 // Edge Function: cria a conta de um membro da família.
 // Só cria se o "código da família" enviado for igual ao secret FAMILY_CODE.
-// A conta já nasce confirmada (sem e-mail de confirmação).
+// A conta já nasce confirmada (sem e-mail de confirmação) e é registrada em cc_members.
+// Se o e-mail já existir no projeto, confere a senha e só adiciona à família.
 //
 // Secrets necessários (Supabase > Edge Functions > Secrets):
 //   FAMILY_CODE
-// SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY já são injetados automaticamente.
+// SUPABASE_URL, SUPABASE_ANON_KEY e SUPABASE_SERVICE_ROLE_KEY já são injetados automaticamente.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -62,26 +63,49 @@ Deno.serve(async (req) => {
     return json({ error: "A senha precisa ter pelo menos 6 caracteres." }, 400);
   }
 
-  const admin = createClient(
-    Deno.env.get("SUPABASE_URL")!,
-    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-    { auth: { persistSession: false, autoRefreshToken: false } },
-  );
+  const url = Deno.env.get("SUPABASE_URL")!;
+  const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
 
-  const { error } = await admin.auth.admin.createUser({
+  let userId: string | null = null;
+  const { data: created, error } = await admin.auth.admin.createUser({
     email,
     password,
     email_confirm: true,
     user_metadata: { name },
   });
 
-  if (error) {
-    const msg = error.message.toLowerCase();
-    if (msg.includes("already") || msg.includes("registered") || msg.includes("exists")) {
-      return json({ error: "Este e-mail já tem conta. Faça login." }, 409);
+  if (created?.user) {
+    userId = created.user.id;
+  } else if (error && /already|registered|exists/i.test(error.message)) {
+    // O e-mail já tem conta neste projeto (ex.: usado em outro app).
+    // Só adiciona à família se a senha estiver correta.
+    const anon = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data: signIn, error: signInError } = await anon.auth.signInWithPassword({
+      email,
+      password,
+    });
+    if (signInError || !signIn.user) {
+      return json(
+        { error: "Este e-mail já tem conta. Use a senha que você já cadastrou." },
+        409,
+      );
     }
+    userId = signIn.user.id;
+  } else {
     console.error(error);
     return json({ error: "Não foi possível criar a conta." }, 500);
+  }
+
+  const { error: memberError } = await admin
+    .from("cc_members")
+    .upsert({ user_id: userId }, { onConflict: "user_id", ignoreDuplicates: true });
+  if (memberError) {
+    console.error(memberError);
+    return json({ error: "Não foi possível adicionar você à família." }, 500);
   }
 
   return json({ ok: true });

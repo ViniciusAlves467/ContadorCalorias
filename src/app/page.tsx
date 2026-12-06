@@ -285,7 +285,7 @@ async function fetchWeek(day: Date) {
   const weekStart = addDays(day, -6);
   const dayEnd = addDays(day, 1);
   const { data } = await supabase
-    .from("meals")
+    .from("cc_meals")
     .select("*")
     .gte("eaten_at", weekStart.toISOString())
     .lt("eaten_at", dayEnd.toISOString())
