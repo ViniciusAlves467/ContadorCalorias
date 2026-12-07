@@ -32,6 +32,11 @@ export default function EntrarPage() {
     setBusy(true);
     try {
       if (mode === "signup") {
+        if (!/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/\d/.test(password)) {
+          throw new Error(
+            "A senha precisa ter pelo menos uma letra minúscula, uma MAIÚSCULA e um número (ex.: Familia2025).",
+          );
+        }
         await familySignup({ email, password, name, code });
       }
       const { data, error: signInError } = await supabase.auth.signInWithPassword({ email, password });
@@ -138,6 +143,11 @@ export default function EntrarPage() {
               minLength={6}
               autoComplete={mode === "login" ? "current-password" : "new-password"}
             />
+            {mode === "signup" && (
+              <p className="-mt-1.5 px-1 text-xs text-stone-400">
+                Mínimo 6 caracteres, com letra minúscula, MAIÚSCULA e número.
+              </p>
+            )}
             {mode === "signup" && (
               <div>
                 <input

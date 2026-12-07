@@ -103,6 +103,12 @@ Deno.serve(async (req) => {
       );
     }
     userId = signIn.user.id;
+  } else if (error && (error as { code?: string }).code === "weak_password") {
+    // O projeto exige senha com letra minúscula, letra maiúscula e número.
+    return json(
+      { error: "Senha fraca: use pelo menos uma letra minúscula, uma MAIÚSCULA e um número (ex.: Familia2025)." },
+      400,
+    );
   } else {
     console.error(error);
     return json({ error: "Não foi possível criar a conta." }, 500);
