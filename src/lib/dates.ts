@@ -40,3 +40,43 @@ export function toLocalInputValue(d: Date) {
 }
 
 export const fmt = (n: number) => Math.round(n).toLocaleString("pt-BR");
+
+/** "AAAA-MM-DD" no fuso local */
+export function toISODate(d: Date) {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** "AAAA-MM-DD" -> Date à meia-noite local */
+export function fromISODate(s: string) {
+  const [y, m, d] = s.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+
+export function startOfMonth(d: Date) {
+  return new Date(d.getFullYear(), d.getMonth(), 1);
+}
+
+export function endOfMonth(d: Date) {
+  return new Date(d.getFullYear(), d.getMonth() + 1, 0);
+}
+
+export function diffDays(a: Date, b: Date) {
+  return Math.round((startOfDay(a).getTime() - startOfDay(b).getTime()) / 86400000);
+}
+
+export function userTimeZone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Sao_Paulo";
+  } catch {
+    return "America/Sao_Paulo";
+  }
+}
+
+export function shortDate(d: Date) {
+  return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+}
+
+export function monthLabel(d: Date) {
+  return d.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+}

@@ -9,7 +9,12 @@ App web (só para a família) para:
 3. **Registrar exercícios** (academia, cardio, esportes…) com intensidade e duração → o gasto
    é estimado por MET: `(MET − 1) × peso (kg) × horas` e somado ao gasto e à meta do dia.
 4. Ver o **saldo do dia** (déficit ou superávit), macros e o gráfico dos últimos 7 dias.
-5. **Tutorial em `/instalar`** para colocar o app na tela inicial (iPhone ou Android).
+5. **Ranking da família** (`/ranking`, diário e mensal): cada pessoa compete contra a própria meta.
+   Até 10% da meta = 100 pts; depois perde 2,5 pts por ponto percentual; dia sem registro = 0.
+   Calculado no banco pela função `cc_family_ranking` — ninguém vê o que o outro comeu.
+6. **Dashboard** (`/dashboard`) filtrável por datas: médias, saldo do período, pontuação, gráfico
+   consumo × meta, macros, refeições, dia da semana, alimentos frequentes, exercícios e peso.
+7. **Tutorial em `/instalar`** para colocar o app na tela inicial (iPhone ou Android).
 
 As fotos são só analisadas e descartadas — nada é guardado no Storage.
 
@@ -20,7 +25,7 @@ As fotos são só analisadas e descartadas — nada é guardado no Storage.
 - **Claude API** — análise das fotos (roda numa Edge Function, a chave nunca vai para o navegador)
 
 ```
-src/app/            páginas: / (painel), /entrar, /perfil, /instalar
+src/app/            páginas: / (hoje), /dashboard, /ranking, /entrar, /perfil, /instalar
 src/components/     telas e componentes
 src/lib/            TDEE, exercícios (METs), alimentos, cliente Supabase, imagem
 supabase/migrations SQL do banco (tabelas cc_*, RLS)

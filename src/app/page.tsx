@@ -1,16 +1,17 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Camera, ChevronLeft, ChevronRight, Dumbbell, Plus, UserRound, UtensilsCrossed } from "lucide-react";
+import { Camera, ChevronLeft, ChevronRight, Dumbbell, Plus, UtensilsCrossed } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { AddMealSheet } from "@/components/AddMealSheet";
 import { ExerciseSheet } from "@/components/ExerciseSheet";
 import { InstallBanner } from "@/components/InstallBanner";
 import { MealDetailSheet } from "@/components/MealDetailSheet";
 import { BalanceBadge, CalorieRing, MacroBar, WeekChart } from "@/components/Summary";
-import { FullScreenLoader, Logo } from "@/components/ui";
+import { FullScreenLoader } from "@/components/ui";
+import { AppHeader } from "@/components/AppHeader";
+import { RankingTeaser } from "@/components/RankingTeaser";
 import { supabase } from "@/lib/supabase";
 import { computeEnergy, macroTargets } from "@/lib/tdee";
 import { INTENSITY_LABEL, findActivity, formatDuration } from "@/lib/exercises";
@@ -87,26 +88,15 @@ export default function Home() {
 
   return (
     <main className="mx-auto w-full max-w-5xl px-5 pb-36 pt-6">
-      <header className="flex items-center justify-between">
-        <Logo />
-        <Link
-          href="/perfil"
-          className="inline-flex items-center gap-2 rounded-full bg-white py-1.5 pl-1.5 pr-3.5 text-sm font-medium text-stone-700 ring-1 ring-stone-200 transition hover:bg-stone-50"
-        >
-          <span className="grid h-7 w-7 place-items-center rounded-full bg-emerald-100 text-emerald-700">
-            <UserRound className="h-4 w-4" />
-          </span>
-          {firstName}
-        </Link>
-      </header>
+      <AppHeader name={profile.name} />
 
       <InstallBanner />
 
       {/* Navegação de dia */}
-      <div className="mt-8 flex items-center justify-between">
+      <div className="mt-6 flex items-center justify-between">
         <div>
           <p className="text-sm text-stone-500">Olá, {firstName}</p>
-          <h1 className="text-2xl font-semibold capitalize tracking-tight md:text-3xl">{dayLabel(day)}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight first-letter:uppercase md:text-3xl">{dayLabel(day)}</h1>
         </div>
         <div className="flex items-center gap-1">
           <button
@@ -186,6 +176,8 @@ export default function Home() {
           </section>
         </div>
       </div>
+
+      <RankingTeaser key={refreshKey} />
 
       {/* Refeições */}
       <section className="mt-8">
