@@ -1,17 +1,24 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Camera, ImagePlus, PencilLine, RotateCcw, Sparkles } from "lucide-react";
+import { Camera, ImagePlus, ListChecks, PencilLine, RotateCcw, Sparkles } from "lucide-react";
 import { Sheet } from "./Sheet";
 import { ConfidenceBadge, ItemsList, MealFields, parseNum, type MealDraft } from "./MealFields";
 import { ErrorBox, Spinner, inputClass, primaryButton, secondaryButton } from "./ui";
-import { analyzeMeal } from "@/lib/api";
+import { AiUnavailableError, analyzeMeal } from "@/lib/api";
+import { ManualPicker } from "./ManualPicker";
 import { compressImage } from "@/lib/image";
 import { PHOTO_BUCKET, supabase } from "@/lib/supabase";
-import { guessMealType, type MealAnalysis } from "@/lib/types";
+import { guessMealType, type MealAnalysis, type MealItem } from "@/lib/types";
 import { isSameDay, toLocalInputValue } from "@/lib/dates";
 
-type Step = "pick" | "describe" | "preview" | "analyzing" | "review";
+type Step = "pick" | "describe" | "preview" | "analyzing" | "manual" | "review";
+
+// Lembra (enquanto a página estiver aberta) que a IA não está configurada,
+// para ir direto ao modo manual nas próximas refeições.
+let aiUnavailable = false;
+const AI_OFF_NOTICE =
+  "A análise automática por foto não está ativada. Escolha os alimentos e as quantidades abaixo.";
 
 interface Photo {
   blob: Blob;
@@ -54,6 +61,8 @@ function AddMealContent({ onClose, onSaved, day, userId }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [msgIndex, setMsgIndex] = useState(0);
+  const [aiOff, setAiOff] = useState(aiUnavailable);
+  const [notice, setNotice] = useState<string | null>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   const galleryRef = useRef<HTMLInputElement>(null);
 
@@ -79,6 +88,51 @@ function AddMealContent({ onClose, onSaved, day, userId }: Props) {
     }
   }
 
+  function mealTime() {
+    const now = new Date();
+    return isSameDay(day, now)
+      ? now
+      : new Date(day.getFullYear(), day.getMonth(), day.getDate(), now.getHours(), now.getMinutes());
+  }
+
+  function goReview(result: MealAnalysis) {
+    const when = mealTime();
+    setAnalysis(result);
+    setDraft({
+      name: result.meal_name,
+      meal_type: guessMealType(when),
+      eaten_at: toLocalInputValue(when),
+      calories: String(Math.round(result.total_calories)),
+      protein_g: String(Math.round(result.protein_g)),
+      carbs_g: String(Math.round(result.carbs_g)),
+      fat_g: String(Math.round(result.fat_g)),
+    });
+    setStep("review");
+  }
+
+  function finishManual(items: MealItem[]) {
+    const sum = (k: "calories" | "protein_g" | "carbs_g" | "fat_g") =>
+      items.reduce((acc, it) => acc + it[k], 0);
+    const names = items.map((it, i) => (i === 0 ? it.name : it.name.charAt(0).toLowerCase() + it.name.slice(1)));
+    goReview({
+      is_food: true,
+      meal_name: names.length > 3 ? `${names.slice(0, 3).join(", ")} e mais` : names.join(", ").replace(/, ([^,]*)$/, " e $1"),
+      items,
+      total_calories: sum("calories"),
+      protein_g: sum("protein_g"),
+      carbs_g: sum("carbs_g"),
+      fat_g: sum("fat_g"),
+      confidence: "manual",
+      notes: "",
+    });
+  }
+
+  function openManual(withNotice: string | null = null) {
+    setError(null);
+    setNotice(withNotice);
+    setStep("manual");
+  }
+
   async function runAnalysis() {
     setError(null);
     setMsgIndex(0);
@@ -94,22 +148,14 @@ function AddMealContent({ onClose, onSaved, day, userId }: Props) {
         setStep(photo ? "preview" : "describe");
         return;
       }
-      const now = new Date();
-      const when = isSameDay(day, now)
-        ? now
-        : new Date(day.getFullYear(), day.getMonth(), day.getDate(), now.getHours(), now.getMinutes());
-      setAnalysis(result);
-      setDraft({
-        name: result.meal_name,
-        meal_type: guessMealType(when),
-        eaten_at: toLocalInputValue(when),
-        calories: String(Math.round(result.total_calories)),
-        protein_g: String(Math.round(result.protein_g)),
-        carbs_g: String(Math.round(result.carbs_g)),
-        fat_g: String(Math.round(result.fat_g)),
-      });
-      setStep("review");
+      goReview(result);
     } catch (err) {
+      if (err instanceof AiUnavailableError) {
+        aiUnavailable = true;
+        setAiOff(true);
+        openManual(AI_OFF_NOTICE);
+        return;
+      }
       setError(err instanceof Error ? err.message : "Falha na análise.");
       setStep(photo ? "preview" : "describe");
     }
@@ -189,15 +235,25 @@ function AddMealContent({ onClose, onSaved, day, userId }: Props) {
               <Camera className="h-7 w-7" />
             </span>
             <span className="text-base font-semibold">Tirar foto do prato</span>
-            <span className="text-sm text-emerald-700/70">A IA identifica os alimentos e estima as calorias</span>
+            <span className="text-sm text-emerald-700/70">
+              {aiOff
+                ? "Guarde a foto e escolha os alimentos que estão no prato"
+                : "A IA identifica os alimentos e estima as calorias"}
+            </span>
           </button>
           <div className="grid grid-cols-2 gap-3">
             <button type="button" onClick={() => galleryRef.current?.click()} className={secondaryButton}>
               <ImagePlus className="h-4 w-4" /> Galeria
             </button>
-            <button type="button" onClick={() => setStep("describe")} className={secondaryButton}>
-              <PencilLine className="h-4 w-4" /> Descrever
-            </button>
+            {aiOff ? (
+              <button type="button" onClick={() => openManual()} className={secondaryButton}>
+                <ListChecks className="h-4 w-4" /> Sem foto
+              </button>
+            ) : (
+              <button type="button" onClick={() => setStep("describe")} className={secondaryButton}>
+                <PencilLine className="h-4 w-4" /> Descrever
+              </button>
+            )}
           </div>
           <ErrorBox message={error} />
         </div>
@@ -219,8 +275,8 @@ function AddMealContent({ onClose, onSaved, day, userId }: Props) {
           <button type="button" className={primaryButton} disabled={!note.trim()} onClick={runAnalysis}>
             <Sparkles className="h-4 w-4" /> Calcular calorias
           </button>
-          <button type="button" className={secondaryButton} onClick={() => setStep("pick")}>
-            Voltar
+          <button type="button" className={secondaryButton} onClick={() => openManual()}>
+            <ListChecks className="h-4 w-4" /> Escolher alimentos de uma lista
           </button>
         </div>
       )}
@@ -241,11 +297,26 @@ function AddMealContent({ onClose, onSaved, day, userId }: Props) {
             />
           </label>
           <ErrorBox message={error} />
-          <button type="button" className={primaryButton} onClick={runAnalysis}>
-            <Sparkles className="h-4 w-4" /> Analisar calorias
-          </button>
-          <button type="button" className={secondaryButton} onClick={() => setStep("pick")}>
-            <RotateCcw className="h-4 w-4" /> Trocar foto
+          {aiOff ? (
+            <button type="button" className={primaryButton} onClick={() => openManual()}>
+              <ListChecks className="h-4 w-4" /> Escolher alimentos
+            </button>
+          ) : (
+            <>
+              <button type="button" className={primaryButton} onClick={runAnalysis}>
+                <Sparkles className="h-4 w-4" /> Analisar calorias
+              </button>
+              <button type="button" className={secondaryButton} onClick={() => openManual()}>
+                <ListChecks className="h-4 w-4" /> Escolher alimentos manualmente
+              </button>
+            </>
+          )}
+          <button
+            type="button"
+            className="w-full text-center text-sm font-medium text-stone-500 hover:text-stone-800"
+            onClick={() => setStep("pick")}
+          >
+            <RotateCcw className="mr-1 inline h-3.5 w-3.5" /> Trocar foto
           </button>
         </div>
       )}
@@ -273,6 +344,10 @@ function AddMealContent({ onClose, onSaved, day, userId }: Props) {
         </div>
       )}
 
+      {step === "manual" && (
+        <ManualPicker photoUrl={photo?.url} notice={notice} onDone={finishManual} />
+      )}
+
       {step === "review" && analysis && draft && (
         <div className="space-y-5">
           <div className="flex items-start gap-4">
@@ -281,7 +356,9 @@ function AddMealContent({ onClose, onSaved, day, userId }: Props) {
               <img src={photo.url} alt="" className="h-20 w-20 shrink-0 rounded-2xl object-cover" />
             )}
             <div className="min-w-0">
-              <p className="text-sm text-stone-500">Estimativa da IA</p>
+              <p className="text-sm text-stone-500">
+                {analysis.confidence === "manual" ? "Total da refeição" : "Estimativa da IA"}
+              </p>
               <p className="text-3xl font-semibold tracking-tight tabular-nums">
                 {draft.calories || 0} <span className="text-base font-normal text-stone-400">kcal</span>
               </p>

@@ -2,16 +2,18 @@ import { FunctionsHttpError } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
 import type { MealAnalysis } from "./types";
 
-async function readError(error: unknown, fallback: string): Promise<string> {
+/** A análise por IA não está configurada (sem chave da Anthropic) */
+export class AiUnavailableError extends Error {}
+
+async function readErrorBody(error: unknown): Promise<{ error?: string; code?: string }> {
   if (error instanceof FunctionsHttpError) {
     try {
-      const body = await error.context.json();
-      if (body?.error) return body.error;
+      return await error.context.json();
     } catch {
       /* ignora */
     }
   }
-  return fallback;
+  return {};
 }
 
 export async function analyzeMeal(input: {
@@ -20,7 +22,11 @@ export async function analyzeMeal(input: {
   note?: string;
 }): Promise<MealAnalysis> {
   const { data, error } = await supabase.functions.invoke("cc-analyze-meal", { body: input });
-  if (error) throw new Error(await readError(error, "Não foi possível analisar a refeição."));
+  if (error) {
+    const body = await readErrorBody(error);
+    if (body.code === "ai_unavailable") throw new AiUnavailableError(body.error);
+    throw new Error(body.error ?? "Não foi possível analisar a refeição.");
+  }
   return data.result as MealAnalysis;
 }
 
@@ -31,5 +37,8 @@ export async function familySignup(input: {
   code: string;
 }) {
   const { error } = await supabase.functions.invoke("cc-family-signup", { body: input });
-  if (error) throw new Error(await readError(error, "Não foi possível criar a conta."));
+  if (error) {
+    const body = await readErrorBody(error);
+    throw new Error(body.error ?? "Não foi possível criar a conta.");
+  }
 }

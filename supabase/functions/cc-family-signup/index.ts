@@ -1,10 +1,10 @@
 // Edge Function: cria a conta de um membro da família.
-// Só cria se o "código da família" enviado for igual ao secret FAMILY_CODE.
+// Só cria se o "código da família" enviado for igual ao código salvo na tabela
+// public.cc_config (key = 'family_code'). Opcionalmente, o secret FAMILY_CODE tem prioridade.
 // A conta já nasce confirmada (sem e-mail de confirmação) e é registrada em cc_members.
 // Se o e-mail já existir no projeto, confere a senha e só adiciona à família.
 //
-// Secrets necessários (Supabase > Edge Functions > Secrets):
-//   FAMILY_CODE
+// Para trocar o código: update public.cc_config set value = 'NOVO-CODIGO' where key = 'family_code';
 // SUPABASE_URL, SUPABASE_ANON_KEY e SUPABASE_SERVICE_ROLE_KEY já são injetados automaticamente.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -34,7 +34,20 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Método não permitido" }, 405);
 
-  const familyCode = Deno.env.get("FAMILY_CODE");
+  const url = Deno.env.get("SUPABASE_URL")!;
+  const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+  let familyCode = Deno.env.get("FAMILY_CODE") ?? "";
+  if (!familyCode) {
+    const { data } = await admin
+      .from("cc_config")
+      .select("value")
+      .eq("key", "family_code")
+      .maybeSingle();
+    familyCode = data?.value ?? "";
+  }
   if (!familyCode) {
     return json({ error: "O código da família ainda não foi configurado." }, 500);
   }
@@ -62,11 +75,6 @@ Deno.serve(async (req) => {
   if (password.length < 6) {
     return json({ error: "A senha precisa ter pelo menos 6 caracteres." }, 400);
   }
-
-  const url = Deno.env.get("SUPABASE_URL")!;
-  const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
 
   let userId: string | null = null;
   const { data: created, error } = await admin.auth.admin.createUser({

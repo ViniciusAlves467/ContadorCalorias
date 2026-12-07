@@ -25,17 +25,21 @@ supabase/functions  cc-analyze-meal (IA) e cc-family-signup (cadastro com códig
 ## Configuração
 
 ### Supabase
-1. Rode `supabase/migrations/0001_init.sql` no projeto.
+1. Rode `supabase/migrations/0001_init.sql` e `0002_config.sql` no projeto.
 2. Publique as funções `cc-analyze-meal` (verify JWT **ligado**) e `cc-family-signup` (verify JWT **desligado**).
-3. Em **Edge Functions → Secrets**, crie:
-   - `ANTHROPIC_API_KEY` — sua chave da API da Anthropic (console.anthropic.com)
-   - `FAMILY_CODE` — o código que a família usa para criar conta
-4. O acesso é controlado pela tabela `cc_members`: só quem entrou com o código da família
-   (pela função `cc-family-signup`) consegue ver/gravar dados. Todas as tabelas, funções e o
-   bucket usam o prefixo `cc_`, então o app pode conviver com outro app no mesmo projeto.
+3. **Código da família:** fica na tabela `cc_config` (só as Edge Functions leem). Para trocar:
+   `update public.cc_config set value = 'NOVO-CODIGO' where key = 'family_code';`
+4. **Análise por foto com IA (opcional):** crie o secret `ANTHROPIC_API_KEY` em
+   Edge Functions → Secrets. Sem ele, o app funciona no **modo manual**: a pessoa tira a foto
+   (fica salva) e escolhe os alimentos e quantidades numa tabela de alimentos brasileiros
+   comuns (valores TACO/USDA), ou digita as calorias do rótulo.
+5. O acesso é controlado pela tabela `cc_members`: só quem entrou com o código da família
+   consegue ver/gravar dados. Tudo usa o prefixo `cc_`, então o app convive com outro app
+   no mesmo projeto.
 
 ### Vercel
-Importe o repositório e defina as variáveis:
+Importe o repositório. As variáveis abaixo são opcionais (o código já tem os valores
+públicos do projeto como padrão):
 
 | Variável | Valor |
 |---|---|

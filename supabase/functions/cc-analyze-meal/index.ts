@@ -1,8 +1,9 @@
 // Edge Function: recebe a foto (base64) de uma refeição e devolve a estimativa
 // de calorias e macronutrientes feita pelo Claude.
 //
-// Secrets necessários (Supabase > Edge Functions > Secrets):
-//   ANTHROPIC_API_KEY
+// Secret opcional (Supabase > Edge Functions > Secrets):
+//   ANTHROPIC_API_KEY  — sem ele a função responde 503 { code: "ai_unavailable" }
+//   e o app usa o modo manual (escolher os alimentos de uma lista).
 // SUPABASE_URL e SUPABASE_ANON_KEY já são injetados automaticamente.
 
 import Anthropic from "npm:@anthropic-ai/sdk";
@@ -97,8 +98,8 @@ Deno.serve(async (req) => {
 
   if (!Deno.env.get("ANTHROPIC_API_KEY")) {
     return json(
-      { error: "A chave ANTHROPIC_API_KEY não foi configurada nos Secrets do Supabase." },
-      500,
+      { error: "Análise automática por IA desativada.", code: "ai_unavailable" },
+      503,
     );
   }
 
@@ -175,7 +176,7 @@ Deno.serve(async (req) => {
     return json({ result });
   } catch (err) {
     if (err instanceof Anthropic.AuthenticationError) {
-      return json({ error: "Chave da Anthropic inválida." }, 500);
+      return json({ error: "Chave da Anthropic inválida.", code: "ai_unavailable" }, 503);
     }
     if (err instanceof Anthropic.RateLimitError) {
       return json({ error: "Muitas análises seguidas. Aguarde um pouco." }, 429);

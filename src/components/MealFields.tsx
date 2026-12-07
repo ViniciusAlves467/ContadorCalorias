@@ -106,6 +106,13 @@ export function ItemsList({ items }: { items: MealItem[] }) {
 
 export function ConfidenceBadge({ value }: { value: string | null }) {
   if (!value) return null;
+  if (value === "manual") {
+    return (
+      <span className="inline-flex items-center rounded-full bg-stone-100 px-2.5 py-1 text-xs font-medium text-stone-600 ring-1 ring-stone-200">
+        Registro manual
+      </span>
+    );
+  }
   const styles: Record<string, string> = {
     alta: "bg-emerald-50 text-emerald-700 ring-emerald-200",
     média: "bg-amber-50 text-amber-700 ring-amber-200",
