@@ -8,7 +8,7 @@ import { ErrorBox, Spinner, inputClass, primaryButton, secondaryButton } from ".
 import { AiUnavailableError, analyzeMeal } from "@/lib/api";
 import { ManualPicker } from "./ManualPicker";
 import { compressImage } from "@/lib/image";
-import { PHOTO_BUCKET, supabase } from "@/lib/supabase";
+import { supabase } from "@/lib/supabase";
 import { guessMealType, type MealAnalysis, type MealItem } from "@/lib/types";
 import { isSameDay, toLocalInputValue } from "@/lib/dates";
 
@@ -39,7 +39,6 @@ interface Props {
   onClose: () => void;
   onSaved: () => void;
   day: Date;
-  userId: string;
 }
 
 export function AddMealSheet(props: Props) {
@@ -52,7 +51,7 @@ export function AddMealSheet(props: Props) {
   );
 }
 
-function AddMealContent({ onClose, onSaved, day, userId }: Props) {
+function AddMealContent({ onClose, onSaved, day }: Props) {
   const [step, setStep] = useState<Step>("pick");
   const [photo, setPhoto] = useState<Photo | null>(null);
   const [note, setNote] = useState("");
@@ -168,14 +167,8 @@ function AddMealContent({ onClose, onSaved, day, userId }: Props) {
     setSaving(true);
     setError(null);
     try {
-      let photoPath: string | null = null;
-      if (photo) {
-        photoPath = `${userId}/${crypto.randomUUID()}.jpg`;
-        const { error: upErr } = await supabase.storage
-          .from(PHOTO_BUCKET)
-          .upload(photoPath, photo.blob, { contentType: "image/jpeg" });
-        if (upErr) throw new Error("Falha ao enviar a foto: " + upErr.message);
-      }
+      // A foto NÃO é guardada: serve só de referência na hora do registro
+      // (e para a IA analisar, quando estiver ligada). Assim o armazenamento não enche.
       const { error: insErr } = await supabase.from("cc_meals").insert({
         name: draft.name.trim() || analysis.meal_name,
         meal_type: draft.meal_type,
@@ -188,7 +181,7 @@ function AddMealContent({ onClose, onSaved, day, userId }: Props) {
         confidence: analysis.confidence,
         ai_notes: analysis.notes,
         note: note.trim() || null,
-        photo_path: photoPath,
+        photo_path: null,
       });
       if (insErr) throw new Error("Falha ao salvar: " + insErr.message);
       onSaved();
@@ -237,7 +230,7 @@ function AddMealContent({ onClose, onSaved, day, userId }: Props) {
             <span className="text-base font-semibold">Tirar foto do prato</span>
             <span className="text-sm text-emerald-700/70">
               {aiOff
-                ? "Guarde a foto e escolha os alimentos que estão no prato"
+                ? "Use a foto como referência e escolha os alimentos do prato"
                 : "A IA identifica os alimentos e estima as calorias"}
             </span>
           </button>

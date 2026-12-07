@@ -254,7 +254,6 @@ export default function Home() {
         onClose={() => setAddOpen(false)}
         onSaved={loadData}
         day={day}
-        userId={session.user.id}
       />
       <MealDetailSheet
         meal={selected}

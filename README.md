@@ -11,7 +11,7 @@ App web (só para a família) para:
 ## Stack
 
 - **Next.js** (App Router, TypeScript, Tailwind) — hospedado na **Vercel**
-- **Supabase** — login, banco Postgres (com RLS), Storage (fotos) e Edge Functions
+- **Supabase** — login, banco Postgres (com RLS) e Edge Functions
 - **Claude API** — análise das fotos (roda numa Edge Function, a chave nunca vai para o navegador)
 
 ```
@@ -25,15 +25,17 @@ supabase/functions  cc-analyze-meal (IA) e cc-family-signup (cadastro com códig
 ## Configuração
 
 ### Supabase
-1. Rode `supabase/migrations/0001_init.sql` e `0002_config.sql` no projeto.
+1. Rode os arquivos de `supabase/migrations/` em ordem no projeto.
 2. Publique as funções `cc-analyze-meal` (verify JWT **ligado**) e `cc-family-signup` (verify JWT **desligado**).
 3. **Código da família:** fica na tabela `cc_config` (só as Edge Functions leem). Para trocar:
    `update public.cc_config set value = 'NOVO-CODIGO' where key = 'family_code';`
 4. **Análise por foto com IA (opcional):** crie o secret `ANTHROPIC_API_KEY` em
    Edge Functions → Secrets. Sem ele, o app funciona no **modo manual**: a pessoa tira a foto
-   (fica salva) e escolhe os alimentos e quantidades numa tabela de alimentos brasileiros
+   (usada só como referência) e escolhe os alimentos e quantidades numa tabela de alimentos brasileiros
    comuns (valores TACO/USDA), ou digita as calorias do rótulo.
-5. O acesso é controlado pela tabela `cc_members`: só quem entrou com o código da família
+5. **As fotos não são guardadas** (para não encher o armazenamento): servem só na hora do
+   registro. Fica salvo apenas o nome, os alimentos e as calorias.
+6. O acesso é controlado pela tabela `cc_members`: só quem entrou com o código da família
    consegue ver/gravar dados. Tudo usa o prefixo `cc_`, então o app convive com outro app
    no mesmo projeto.
 
