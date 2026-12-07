@@ -6,7 +6,12 @@ App web (só para a família) para:
    **gasto calórico diário** (Mifflin-St Jeor × fator de atividade) e uma meta de consumo.
 2. **Registrar refeições por foto** → a IA (Claude) identifica os alimentos e estima
    calorias, proteínas, carboidratos e gorduras. Dá para revisar/ajustar antes de salvar.
-3. Ver o **saldo do dia** (déficit ou superávit), macros e o gráfico dos últimos 7 dias.
+3. **Registrar exercícios** (academia, cardio, esportes…) com intensidade e duração → o gasto
+   é estimado por MET: `(MET − 1) × peso (kg) × horas` e somado ao gasto e à meta do dia.
+4. Ver o **saldo do dia** (déficit ou superávit), macros e o gráfico dos últimos 7 dias.
+5. **Tutorial em `/instalar`** para colocar o app na tela inicial (iPhone ou Android).
+
+As fotos são só analisadas e descartadas — nada é guardado no Storage.
 
 ## Stack
 
@@ -15,10 +20,10 @@ App web (só para a família) para:
 - **Claude API** — análise das fotos (roda numa Edge Function, a chave nunca vai para o navegador)
 
 ```
-src/app/            páginas: / (painel), /entrar, /perfil
+src/app/            páginas: / (painel), /entrar, /perfil, /instalar
 src/components/     telas e componentes
-src/lib/            cálculo de TDEE, cliente Supabase, compressão de imagem
-supabase/migrations SQL do banco (tabelas, RLS, bucket de fotos)
+src/lib/            TDEE, exercícios (METs), alimentos, cliente Supabase, imagem
+supabase/migrations SQL do banco (tabelas cc_*, RLS)
 supabase/functions  cc-analyze-meal (IA) e cc-family-signup (cadastro com código da família)
 ```
 

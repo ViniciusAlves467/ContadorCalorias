@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Camera, Flame, Scale } from "lucide-react";
+import Link from "next/link";
+import { Camera, Flame, Scale, Smartphone } from "lucide-react";
 import { isFamilyMember, useAuth } from "@/components/AuthProvider";
 import { ErrorBox, FullScreenLoader, Logo, Spinner, inputClass, primaryButton } from "@/components/ui";
 import { familySignup } from "@/lib/api";
@@ -161,6 +162,12 @@ export default function EntrarPage() {
             </button>
           </form>
         </div>
+        <Link
+          href="/instalar"
+          className="mt-4 flex items-center justify-center gap-2 rounded-xl py-2 text-sm font-medium text-stone-500 hover:text-emerald-700"
+        >
+          <Smartphone className="h-4 w-4" /> Como colocar o app na tela inicial
+        </Link>
       </section>
     </main>
   );

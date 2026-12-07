@@ -132,12 +132,12 @@ export function WeekChart({
   selectedIndex,
   onSelect,
 }: {
-  days: { label: string; date: Date; calories: number }[];
+  days: { label: string; date: Date; calories: number; burned: number }[];
   tdee: number;
   selectedIndex: number;
   onSelect: (date: Date) => void;
 }) {
-  const max = Math.max(tdee, ...days.map((d) => d.calories)) * 1.12 || 1;
+  const max = Math.max(tdee, ...days.map((d) => Math.max(d.calories, d.burned))) * 1.12 || 1;
   const height = 140;
   const tdeeY = height - (tdee / max) * height;
 
@@ -157,14 +157,16 @@ export function WeekChart({
           {days.map((d, i) => {
             const h = Math.max(d.calories > 0 ? 4 : 0, (d.calories / max) * height);
             const selected = i === selectedIndex;
-            const diff = d.calories - tdee;
+            const diff = d.calories - d.burned;
+            const extra = d.burned - tdee;
+            const burnedY = height - (d.burned / max) * height;
             return (
               <button
                 key={i}
                 type="button"
                 onClick={() => onSelect(d.date)}
                 className="group relative flex h-full flex-1 items-end justify-center"
-                aria-label={`${d.label}: ${fmt(d.calories)} kcal consumidas`}
+                aria-label={`${d.label}: ${fmt(d.calories)} kcal consumidas, ${fmt(d.burned)} kcal gastas`}
               >
                 <span
                   className={`w-full max-w-9 rounded-t-[4px] transition-all duration-500 ${
@@ -172,6 +174,14 @@ export function WeekChart({
                   }`}
                   style={{ height: h }}
                 />
+                {/* gasto do dia com exercício */}
+                {extra > 0 && (
+                  <span
+                    className="pointer-events-none absolute left-1/2 w-[calc(100%-4px)] max-w-10 -translate-x-1/2 border-t-2 border-orange-400"
+                    style={{ top: burnedY }}
+                    aria-hidden
+                  />
+                )}
                 {/* tooltip */}
                 <span className="pointer-events-none absolute bottom-full z-10 mb-1 hidden whitespace-nowrap rounded-lg bg-stone-900 px-2.5 py-1.5 text-xs text-white shadow-lg group-hover:block">
                   <span className="font-semibold">{fmt(d.calories)} kcal</span>
@@ -180,6 +190,7 @@ export function WeekChart({
                       {diff <= 0 ? `${fmt(-diff)} abaixo do gasto` : `${fmt(diff)} acima do gasto`}
                     </span>
                   )}
+                  {extra > 0 && <span className="block text-orange-300">+{fmt(extra)} de exercício</span>}
                 </span>
               </button>
             );
@@ -198,6 +209,19 @@ export function WeekChart({
           </div>
         ))}
       </div>
+      {days.some((d) => d.burned > tdee) && (
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-stone-500">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-[3px] bg-emerald-300" /> Consumido
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-4 border-t-2 border-dashed border-stone-300" /> Gasto base
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-4 border-t-2 border-orange-400" /> Gasto com exercício
+          </span>
+        </div>
+      )}
     </div>
   );
 }

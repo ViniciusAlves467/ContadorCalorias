@@ -72,3 +72,17 @@ export function guessMealType(date = new Date()): MealType {
   if (h >= 18 && h < 23) return "dinner";
   return "snack";
 }
+
+export interface Exercise {
+  id: string;
+  user_id: string;
+  done_at: string;
+  activity: string;
+  name: string;
+  intensity: "light" | "moderate" | "vigorous";
+  duration_min: number;
+  met: number;
+  weight_kg: number;
+  calories: number;
+  created_at: string;
+}

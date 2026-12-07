@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, LogOut } from "lucide-react";
+import { ArrowLeft, LogOut, Smartphone } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { ErrorBox, FullScreenLoader, Logo, Spinner, inputClass, primaryButton } from "@/components/ui";
 import { supabase } from "@/lib/supabase";
@@ -185,6 +185,10 @@ function ProfileForm({ session, profile }: { session: Session; profile: Profile 
         </Section>
 
         <Section title="Nível de atividade">
+          <p className="-mt-1 rounded-xl bg-orange-50 px-3 py-2.5 text-sm leading-relaxed text-orange-800 ring-1 ring-orange-100">
+            Vai registrar seus treinos no app? Então escolha o nível pela sua <b>rotina sem os treinos</b>{" "}
+            (trabalho, deslocamento, tarefas). O gasto de cada exercício é somado à parte, sem contar duas vezes.
+          </p>
           <div className="space-y-2">
             {ACTIVITY_OPTIONS.map((opt) => (
               <OptionCard
@@ -247,6 +251,13 @@ function ProfileForm({ session, profile }: { session: Session; profile: Profile 
           {isOnboarding ? "Começar a registrar refeições" : "Salvar alterações"}
         </button>
       </form>
+
+      <Link
+        href="/instalar"
+        className="mt-6 flex items-center justify-center gap-2 rounded-xl py-3 text-sm font-medium text-emerald-700 hover:bg-white"
+      >
+        <Smartphone className="h-4 w-4" /> Como colocar o app na tela inicial do celular
+      </Link>
     </main>
   );
 }

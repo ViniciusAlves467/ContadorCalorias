@@ -3,6 +3,7 @@
 import type { Session } from "@supabase/supabase-js";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import "@/lib/platform"; // registra cedo o evento de instalação do Android
 import type { Profile } from "@/lib/types";
 
 interface AuthState {
