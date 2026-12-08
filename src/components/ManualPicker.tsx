@@ -13,17 +13,39 @@ interface Selected {
   qty: number;
 }
 
+/** Converte um alimento já registrado (ex.: de um prato aprendido) em "1 porção" ajustável */
+function fromItem(it: MealItem, i: number): Selected {
+  return {
+    key: `prev-${i}-${it.name}`,
+    food: {
+      name: it.name,
+      portion: it.portion || "porção",
+      grams: 100, // valores abaixo já são da porção inteira
+      kcal: Number(it.calories) || 0,
+      p: Number(it.protein_g) || 0,
+      c: Number(it.carbs_g) || 0,
+      f: Number(it.fat_g) || 0,
+    },
+    qty: 1,
+  };
+}
+
 export function ManualPicker({
   photoUrl,
   notice,
+  initial,
+  submitLabel = "Continuar",
   onDone,
 }: {
   photoUrl?: string;
   notice?: string | null;
+  /** alimentos que já começam selecionados */
+  initial?: MealItem[];
+  submitLabel?: string;
   onDone: (items: MealItem[]) => void;
 }) {
   const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState<Selected[]>([]);
+  const [selected, setSelected] = useState<Selected[]>(() => (initial ?? []).map(fromItem));
   const [customName, setCustomName] = useState("");
   const [customKcal, setCustomKcal] = useState("");
   const [showCustom, setShowCustom] = useState(false);
@@ -72,11 +94,16 @@ export function ManualPicker({
       selected.map((s) => {
         const n = nutrients(s.food, s.qty);
         const custom = s.key.startsWith("custom-");
+        const prev = s.key.startsWith("prev-");
         return {
           name: s.food.name,
-          portion: custom
-            ? `${formatQty(s.qty)} porção${s.qty > 1 ? "ões" : ""}`
-            : `${s.qty === 1 ? "1" : `${formatQty(s.qty)}×`} ${s.food.portion} (${fmt(n.grams)} g)`,
+          portion: prev
+            ? s.qty === 1
+              ? s.food.portion
+              : `${formatQty(s.qty)}× ${s.food.portion}`
+            : custom
+              ? `${formatQty(s.qty)} porção${s.qty > 1 ? "ões" : ""}`
+              : `${s.qty === 1 ? "1" : `${formatQty(s.qty)}×`} ${s.food.portion} (${fmt(n.grams)} g)`,
           calories: n.calories,
           protein_g: n.protein_g,
           carbs_g: n.carbs_g,
@@ -102,12 +129,16 @@ export function ManualPicker({
           {selected.map((s) => {
             const n = nutrients(s.food, s.qty);
             const custom = s.key.startsWith("custom-");
+            const prev = s.key.startsWith("prev-");
             return (
               <li key={s.key} className="flex items-center gap-3 px-3 py-2.5">
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[15px] font-medium text-stone-800">{s.food.name}</p>
                   <p className="text-xs text-stone-500">
-                    {s.qty === 1 ? "1" : `${formatQty(s.qty)}×`} {custom ? "porção" : s.food.portion} · {fmt(n.calories)} kcal
+                    {prev
+                      ? `${s.qty === 1 ? "" : `${formatQty(s.qty)}× `}${s.food.portion}`
+                      : `${s.qty === 1 ? "1" : `${formatQty(s.qty)}×`} ${custom ? "porção" : s.food.portion}`}{" "}
+                    · {fmt(n.calories)} kcal
                   </p>
                 </div>
                 <div className="flex items-center gap-1">
@@ -213,7 +244,7 @@ export function ManualPicker({
       )}
 
       <button type="button" className={primaryButton} disabled={selected.length === 0} onClick={finish}>
-        Continuar · {fmt(totals.kcal)} kcal
+        {submitLabel} · {fmt(totals.kcal)} kcal
       </button>
     </div>
   );

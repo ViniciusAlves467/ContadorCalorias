@@ -106,6 +106,13 @@ export function ItemsList({ items }: { items: MealItem[] }) {
 
 export function ConfidenceBadge({ value }: { value: string | null }) {
   if (!value) return null;
+  if (value === "aprendido") {
+    return (
+      <span className="inline-flex items-center rounded-full bg-violet-50 px-2.5 py-1 text-xs font-medium text-violet-700 ring-1 ring-violet-200">
+        Reconhecido pelo app
+      </span>
+    );
+  }
   if (value === "manual") {
     return (
       <span className="inline-flex items-center rounded-full bg-stone-100 px-2.5 py-1 text-xs font-medium text-stone-600 ring-1 ring-stone-200">

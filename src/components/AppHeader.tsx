@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, Home, Trophy, UserRound } from "lucide-react";
+import { BarChart3, GraduationCap, Home, Trophy, UserRound } from "lucide-react";
 import { Logo } from "./ui";
 
 const LINKS = [
   { href: "/", label: "Hoje", icon: Home },
   { href: "/dashboard", label: "Dashboard", icon: BarChart3 },
   { href: "/ranking", label: "Ranking", icon: Trophy },
+  { href: "/treinar", label: "Treinar", icon: GraduationCap },
 ];
 
 export function AppHeader({ name }: { name: string }) {
@@ -49,7 +50,7 @@ export function AppHeader({ name }: { name: string }) {
       </div>
 
       {/* Navegação no celular */}
-      <nav className="mt-4 grid grid-cols-3 rounded-2xl bg-stone-200/60 p-1 md:hidden">
+      <nav className="mt-4 grid grid-cols-4 rounded-2xl bg-stone-200/60 p-1 md:hidden">
         {LINKS.map(({ href, label, icon: Icon }) => {
           const active = pathname === href;
           return (
@@ -57,7 +58,7 @@ export function AppHeader({ name }: { name: string }) {
               key={href}
               href={href}
               aria-current={active ? "page" : undefined}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2 text-[13px] font-semibold transition ${
+              className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold transition ${
                 active ? "bg-white text-stone-900 shadow-sm" : "text-stone-500"
               }`}
             >

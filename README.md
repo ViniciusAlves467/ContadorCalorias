@@ -4,8 +4,12 @@ App web (só para a família) para:
 
 1. **Cadastrar** sexo, nascimento, altura, peso, nível de atividade e objetivo → calcula o
    **gasto calórico diário** (Mifflin-St Jeor × fator de atividade) e uma meta de consumo.
-2. **Registrar refeições por foto** → a IA (Claude) identifica os alimentos e estima
-   calorias, proteínas, carboidratos e gorduras. Dá para revisar/ajustar antes de salvar.
+2. **Registrar refeições por foto com reconhecimento gratuito** → um modelo de visão
+   (MediaPipe / MobileNetV3, ~4 MB) roda **no próprio celular** e transforma a foto numa
+   “impressão digital” (vetor de 1024 números). O app compara com os pratos que a família já
+   ensinou (pgvector no Supabase) e sugere “Parece com…”, com alimentos e porções; a pessoa
+   escolhe a porção (metade, igual, 1,5×, 2×) e salva. Prato desconhecido → escolhe os alimentos
+   uma vez e o app aprende. Toda refeição salva com foto vira um novo exemplo.
 3. **Registrar exercícios** (academia, cardio, esportes…) com intensidade e duração → o gasto
    é estimado por MET: `(MET − 1) × peso (kg) × horas` e somado ao gasto e à meta do dia.
 4. Ver o **saldo do dia** (déficit ou superávit), macros e o gráfico dos últimos 7 dias.
@@ -14,20 +18,28 @@ App web (só para a família) para:
    Calculado no banco pela função `cc_family_ranking` — ninguém vê o que o outro comeu.
 6. **Dashboard** (`/dashboard`) filtrável por datas: médias, saldo do período, pontuação, gráfico
    consumo × meta, macros, refeições, dia da semana, alimentos frequentes, exercícios e peso.
-7. **Tutorial em `/instalar`** para colocar o app na tela inicial (iPhone ou Android).
+7. **Treinar** (`/treinar`): ensinar um prato com 3–5 fotos, testar o reconhecimento e ver/apagar
+   os pratos que o app conhece. O que uma pessoa ensina vale para a família toda.
+8. **Tutorial em `/instalar`** para colocar o app na tela inicial (iPhone ou Android).
 
-As fotos são só analisadas e descartadas — nada é guardado no Storage.
+As fotos nunca saem do celular e não são guardadas — só a impressão digital, o nome do prato e
+os alimentos (tabela `cc_food_samples`).
 
 ## Stack
 
 - **Next.js** (App Router, TypeScript, Tailwind) — hospedado na **Vercel**
 - **Supabase** — login, banco Postgres (com RLS) e Edge Functions
-- **Claude API** — análise das fotos (roda numa Edge Function, a chave nunca vai para o navegador)
+- **MediaPipe Tasks Vision** (gratuito, no navegador) — embeddings das fotos; o modelo fica em
+  `public/models/food-embedder.tflite` e o wasm é copiado para `public/mediapipe` no `dev`/`build`
+  (`scripts/copy-mediapipe.mjs`)
+- **pgvector** — busca dos pratos parecidos (`cc_match_food`)
+- **Claude API** (opcional, desligado) — análise por IA paga numa Edge Function
 
 ```
-src/app/            páginas: / (hoje), /dashboard, /ranking, /entrar, /perfil, /instalar
+src/app/            páginas: / (hoje), /dashboard, /ranking, /treinar, /entrar, /perfil, /instalar
 src/components/     telas e componentes
-src/lib/            TDEE, exercícios (METs), alimentos, cliente Supabase, imagem
+src/lib/            TDEE, exercícios (METs), alimentos, cliente Supabase, imagem,
+                    embedder.ts (modelo de visão) e foodlib.ts (biblioteca de pratos)
 supabase/migrations SQL do banco (tabelas cc_*, RLS)
 supabase/functions  cc-analyze-meal (IA) e cc-family-signup (cadastro com código da família)
 ```
@@ -39,10 +51,12 @@ supabase/functions  cc-analyze-meal (IA) e cc-family-signup (cadastro com códig
 2. Publique as funções `cc-analyze-meal` (verify JWT **ligado**) e `cc-family-signup` (verify JWT **desligado**).
 3. **Código da família:** fica na tabela `cc_config` (só as Edge Functions leem). Para trocar:
    `update public.cc_config set value = 'NOVO-CODIGO' where key = 'family_code';`
-4. **Análise por foto com IA (opcional):** crie o secret `ANTHROPIC_API_KEY` em
-   Edge Functions → Secrets. Sem ele, o app funciona no **modo manual**: a pessoa tira a foto
-   (usada só como referência) e escolhe os alimentos e quantidades numa tabela de alimentos brasileiros
-   comuns (valores TACO/USDA), ou digita as calorias do rótulo.
+4. **Reconhecimento:** a migração `0006_food_samples.sql` liga a extensão `vector` (schema
+   `extensions`) e cria `cc_food_samples` + `cc_match_food`. Não precisa de chave nem custa nada.
+   Quando não há sugestão, a pessoa escolhe os alimentos numa tabela de alimentos brasileiros
+   comuns (valores TACO/USDA) ou digita as calorias do rótulo.
+   **IA paga (opcional):** para voltar a usar o Claude, crie o secret `ANTHROPIC_API_KEY` em
+   Edge Functions → Secrets e defina `NEXT_PUBLIC_CLAUDE_AI=on` na Vercel.
 5. **As fotos não são guardadas** (para não encher o armazenamento): servem só na hora do
    registro. Fica salvo apenas o nome, os alimentos e as calorias.
 6. O acesso é controlado pela tabela `cc_members`: só quem entrou com o código da família
@@ -57,6 +71,7 @@ públicos do projeto como padrão):
 |---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | URL do projeto Supabase |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | chave pública (anon / publishable) |
+| `NEXT_PUBLIC_CLAUDE_AI` | `on` para usar a IA paga (Claude) além do reconhecimento gratuito |
 
 ## Rodar localmente
 
