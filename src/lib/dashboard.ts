@@ -3,6 +3,7 @@ import { addDays, diffDays, startOfDay, toISODate } from "./dates";
 import { computeEnergy, macroTargets } from "./tdee";
 import { dayScore, dayStatus, type DayStatus } from "./score";
 import { findActivity } from "./exercises";
+import { STEPS_GOAL, fetchSteps, stepsDistanceKm, type StepsDay } from "./steps";
 import { normalize } from "./foods";
 import type { Exercise, Meal, MealType, Profile } from "./types";
 
@@ -14,6 +15,7 @@ export interface WeightLog {
 export interface DashboardData {
   meals: Meal[];
   exercises: Exercise[];
+  steps: StepsDay[];
   weights: WeightLog[];
 }
 
@@ -44,9 +46,10 @@ async function fetchAll<T>(
 
 export async function fetchDashboard(start: Date, end: Date): Promise<DashboardData> {
   const endExclusive = addDays(end, 1);
-  const [meals, exercises, weights, before] = await Promise.all([
+  const [meals, exercises, steps, weights, before] = await Promise.all([
     fetchAll<Meal>("cc_meals", "id,eaten_at,meal_type,name,items,calories,protein_g,carbs_g,fat_g", "eaten_at", start, endExclusive),
     fetchAll<Exercise>("cc_exercises", "id,done_at,activity,name,intensity,duration_min,calories", "done_at", start, endExclusive),
+    fetchSteps(start, end),
     fetchAll<WeightLog>("cc_weight_logs", "weight_kg,logged_at", "logged_at", start, endExclusive),
     // último peso antes do período, para servir de ponto de partida
     supabase
@@ -57,13 +60,15 @@ export async function fetchDashboard(start: Date, end: Date): Promise<DashboardD
       .limit(1),
   ]);
   const prev = (before.data ?? []) as WeightLog[];
-  return { meals, exercises, weights: [...prev, ...weights] };
+  return { meals, exercises, steps, weights: [...prev, ...weights] };
 }
 
 export interface DayRow {
   date: Date;
   eaten: number | null;
+  /** kcal de exercícios + passos acima do dia a dia */
   exercise: number;
+  steps: number;
   target: number;
   burned: number;
   score: number;
@@ -84,9 +89,16 @@ export function analyze(data: DashboardData, profile: Profile, start: Date, end:
     const k = toISODate(new Date(m.eaten_at));
     eatenBy.set(k, (eatenBy.get(k) ?? 0) + m.calories);
   }
+  const workoutDays = new Set<string>();
   for (const e of data.exercises) {
     const k = toISODate(new Date(e.done_at));
     exBy.set(k, (exBy.get(k) ?? 0) + e.calories);
+    workoutDays.add(k);
+  }
+  const stepsBy = new Map<string, number>();
+  for (const st of data.steps) {
+    exBy.set(st.day, (exBy.get(st.day) ?? 0) + st.calories);
+    stepsBy.set(st.day, st.steps);
   }
 
   const days: DayRow[] = Array.from({ length: nDays }, (_, i) => {
@@ -99,6 +111,7 @@ export function analyze(data: DashboardData, profile: Profile, start: Date, end:
       date,
       eaten,
       exercise,
+      steps: stepsBy.get(k) ?? 0,
       target,
       burned: energy.tdee + exercise,
       score: eaten == null ? 0 : dayScore(eaten, target),
@@ -186,7 +199,20 @@ export function analyze(data: DashboardData, profile: Profile, start: Date, end:
     sessions: data.exercises.length,
     minutes: data.exercises.reduce((s, e) => s + e.duration_min, 0),
     kcal: data.exercises.reduce((s, e) => s + e.calories, 0),
-    activeDays: days.filter((d) => d.exercise > 0).length,
+    activeDays: workoutDays.size,
+  };
+
+  // Passos
+  const stepDays = days.filter((d) => d.steps > 0);
+  const totalSteps = stepDays.reduce((s, d) => s + d.steps, 0);
+  const steps = {
+    daysLogged: stepDays.length,
+    total: totalSteps,
+    avg: stepDays.length ? totalSteps / stepDays.length : 0,
+    km: stepsDistanceKm(totalSteps, profile),
+    kcal: data.steps.reduce((s, st) => s + st.calories, 0),
+    daysOverGoal: stepDays.filter((d) => d.steps >= STEPS_GOAL).length,
+    best: stepDays.reduce<DayRow | null>((b, d) => (!b || d.steps > b.steps ? d : b), null),
   };
 
   // Peso
@@ -225,6 +251,13 @@ export function analyze(data: DashboardData, profile: Profile, start: Date, end:
     );
   }
 
+  if (steps.daysLogged) {
+    insights.push(
+      `Média de ${fmtN(steps.avg)} passos nos ${steps.daysLogged} ${steps.daysLogged === 1 ? "dia" : "dias"} com registro` +
+        (steps.daysOverGoal ? ` — ${steps.daysOverGoal} ${steps.daysOverGoal === 1 ? "dia" : "dias"} acima de ${fmtN(STEPS_GOAL)}.` : "."),
+    );
+  }
+
   return {
     energy,
     days,
@@ -245,6 +278,7 @@ export function analyze(data: DashboardData, profile: Profile, start: Date, end:
     topFoods,
     exercise,
     exerciseByActivity,
+    steps,
     weights,
     insights,
   };

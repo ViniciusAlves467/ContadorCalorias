@@ -12,12 +12,16 @@ App web (só para a família) para:
    uma vez e o app aprende. Toda refeição salva com foto vira um novo exemplo.
 3. **Registrar exercícios** (academia, cardio, esportes…) com intensidade e duração → o gasto
    é estimado por MET: `(MET − 1) × peso (kg) × horas` e somado ao gasto e à meta do dia.
+   **Passos do dia (opcional):** quem quiser anota o total de passos (do app Saúde, Google Fit,
+   relógio…). Os primeiros 3.000 já estão no gasto diário; o que passar disso vira distância
+   (passo ≈ 41% da altura) e gasto extra de `0,5 × peso (kg) × km` — ex.: 8.000 passos,
+   82 kg, 1,78 m ≈ 151 kcal. Soma ao gasto, à meta e ao ranking, como um exercício.
 4. Ver o **saldo do dia** (déficit ou superávit), macros e o gráfico dos últimos 7 dias.
 5. **Ranking da família** (`/ranking`, diário e mensal): cada pessoa compete contra a própria meta.
    Até 10% da meta = 100 pts; depois perde 2,5 pts por ponto percentual; dia sem registro = 0.
    Calculado no banco pela função `cc_family_ranking` — ninguém vê o que o outro comeu.
 6. **Dashboard** (`/dashboard`) filtrável por datas: médias, saldo do período, pontuação, gráfico
-   consumo × meta, macros, refeições, dia da semana, alimentos frequentes, exercícios e peso.
+   consumo × meta, macros, refeições, dia da semana, alimentos frequentes, exercícios, passos e peso.
 7. **Rótulo como 2ª foto:** para produtos embalados, fotografe a tabela nutricional. O texto é lido
    **no celular** (Tesseract OCR em português, gratuito; ~5 MB baixados só na primeira vez), os valores
    por porção são preenchidos e conferidos (calorias ≈ 4×carbo + 4×proteína + 9×gordura corrige
@@ -47,7 +51,7 @@ src/app/            páginas: / (hoje), /dashboard, /ranking, /treinar, /entrar,
 src/components/     telas e componentes
 src/lib/            TDEE, exercícios (METs), alimentos, cliente Supabase, imagem,
                     embedder.ts (modelo de visão), foodlib.ts (biblioteca de pratos),
-                    ocr.ts + nutritionLabel.ts (leitura do rótulo)
+                    ocr.ts + nutritionLabel.ts (leitura do rótulo), steps.ts (passos)
 supabase/migrations SQL do banco (tabelas cc_*, RLS)
 supabase/functions  cc-analyze-meal (IA) e cc-family-signup (cadastro com código da família)
 ```
@@ -65,9 +69,11 @@ supabase/functions  cc-analyze-meal (IA) e cc-family-signup (cadastro com códig
    comuns (valores TACO/USDA) ou digita as calorias do rótulo.
    **IA paga (opcional):** para voltar a usar o Claude, crie o secret `ANTHROPIC_API_KEY` em
    Edge Functions → Secrets e defina `NEXT_PUBLIC_CLAUDE_AI=on` na Vercel.
-5. **As fotos não são guardadas** (para não encher o armazenamento): servem só na hora do
+5. **Passos:** a migração `0008_steps.sql` cria `cc_steps` (um registro por pessoa por dia) e
+   atualiza `cc_family_ranking` para somar o gasto extra dos passos à meta do dia.
+6. **As fotos não são guardadas** (para não encher o armazenamento): servem só na hora do
    registro. Fica salvo apenas o nome, os alimentos e as calorias.
-6. O acesso é controlado pela tabela `cc_members`: só quem entrou com o código da família
+7. O acesso é controlado pela tabela `cc_members`: só quem entrou com o código da família
    consegue ver/gravar dados. Tudo usa o prefixo `cc_`, então o app convive com outro app
    no mesmo projeto.
 

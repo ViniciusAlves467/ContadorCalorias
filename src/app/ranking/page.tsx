@@ -170,7 +170,7 @@ export default function RankingPage() {
           <li className="flex gap-3">
             <Info className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
             <span>
-              Cada pessoa disputa contra a <b>própria meta</b> (a meta de consumo do perfil + o que gastou em exercício no
+              Cada pessoa disputa contra a <b>própria meta</b> (a meta de consumo do perfil + o que gastou em exercícios e passos no
               dia). Quem quer perder, manter ou ganhar peso compete em pé de igualdade.
             </span>
           </li>

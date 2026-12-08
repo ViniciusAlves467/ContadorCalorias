@@ -30,6 +30,7 @@ import {
 } from "@/lib/dates";
 import { STATUS_STYLE, type DayStatus } from "@/lib/score";
 import { formatDuration } from "@/lib/exercises";
+import { STEPS_GOAL } from "@/lib/steps";
 import { MEAL_TYPE_LABEL } from "@/lib/types";
 
 type Preset = "7d" | "30d" | "month" | "lastMonth" | "90d" | "custom";
@@ -178,7 +179,7 @@ export default function DashboardPage() {
 
 function DashboardBody({ a }: { a: Analysis }) {
   const s = a.summary;
-  if (a.logged.length === 0 && a.exercise.sessions === 0) {
+  if (a.logged.length === 0 && a.exercise.sessions === 0 && a.steps.daysLogged === 0) {
     return (
       <div className="mt-6 rounded-3xl border-2 border-dashed border-stone-200 bg-white/50 px-6 py-12 text-center">
         <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-stone-100 text-stone-400">
@@ -210,7 +211,15 @@ function DashboardBody({ a }: { a: Analysis }) {
           label="Gasto médio"
           value={`${fmt(s.avgBurned)}`}
           unit="kcal/dia"
-          hint={a.exercise.kcal ? `inclui exercícios` : "estimado pelo perfil"}
+          hint={
+            a.exercise.kcal && a.steps.kcal
+              ? "inclui exercícios e passos"
+              : a.exercise.kcal
+                ? "inclui exercícios"
+                : a.steps.kcal
+                  ? "inclui passos"
+                  : "estimado pelo perfil"
+          }
         />
         <Kpi
           icon={deficit ? <TrendingDown className="h-4 w-4" /> : <TrendingUp className="h-4 w-4" />}
@@ -348,6 +357,9 @@ function DashboardBody({ a }: { a: Analysis }) {
             </ul>
           )}
         </Card>
+        <Card title="Passos">
+          <StepsSummary a={a} />
+        </Card>
         <Card title="Evolução do peso">
           <WeightChart a={a} />
         </Card>
@@ -357,6 +369,62 @@ function DashboardBody({ a }: { a: Analysis }) {
         Gasto e meta calculados com os dados atuais do seu perfil. Os valores das refeições são estimativas.
       </p>
     </>
+  );
+}
+
+function StepsSummary({ a }: { a: Analysis }) {
+  const st = a.steps;
+  if (!st.daysLogged) {
+    return (
+      <p className="text-sm text-stone-400">
+        Nenhum passo registrado no período. Na tela Hoje, toque em “Passos do dia” para anotar.
+      </p>
+    );
+  }
+  const max = Math.max(STEPS_GOAL, ...a.days.map((d) => d.steps));
+  const showBars = a.days.length <= 45;
+  return (
+    <div>
+      <div className="grid grid-cols-3 gap-2 text-center">
+        <div className="rounded-2xl bg-sky-50 px-2 py-3">
+          <p className="text-lg font-semibold tabular-nums text-sky-900">{fmt(st.avg)}</p>
+          <p className="text-[11px] text-sky-800/70">passos/dia</p>
+        </div>
+        <div className="rounded-2xl bg-sky-50 px-2 py-3">
+          <p className="text-lg font-semibold tabular-nums text-sky-900">
+            {st.km.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}
+          </p>
+          <p className="text-[11px] text-sky-800/70">km no total</p>
+        </div>
+        <div className="rounded-2xl bg-sky-50 px-2 py-3">
+          <p className="text-lg font-semibold tabular-nums text-sky-900">{fmt(st.kcal)}</p>
+          <p className="text-[11px] text-sky-800/70">kcal extras</p>
+        </div>
+      </div>
+      {showBars && (
+        <div className="mt-4">
+          <div className="relative flex h-24 items-end gap-[2px]">
+            <div
+              className="absolute inset-x-0 border-t border-dashed border-sky-300"
+              style={{ bottom: `${(STEPS_GOAL / max) * 100}%` }}
+              aria-hidden
+            />
+            {a.days.map((d) => (
+              <div
+                key={d.date.toISOString()}
+                title={`${d.date.toLocaleDateString("pt-BR")}: ${fmt(d.steps)} passos`}
+                className={`flex-1 rounded-t ${d.steps >= STEPS_GOAL ? "bg-sky-500" : d.steps ? "bg-sky-300" : "bg-stone-100"}`}
+                style={{ height: `${d.steps ? Math.max(4, (d.steps / max) * 100) : 4}%` }}
+              />
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-stone-400">
+            Linha tracejada: {fmt(STEPS_GOAL)} passos · {st.daysOverGoal} {st.daysOverGoal === 1 ? "dia" : "dias"} acima
+            {st.best ? ` · recorde: ${fmt(st.best.steps)} em ${st.best.date.toLocaleDateString("pt-BR", { day: "numeric", month: "short" })}` : ""}
+          </p>
+        </div>
+      )}
+    </div>
   );
 }
 

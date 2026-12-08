@@ -12,11 +12,13 @@ import { BalanceBadge, CalorieRing, MacroBar, WeekChart } from "@/components/Sum
 import { FullScreenLoader } from "@/components/ui";
 import { AppHeader } from "@/components/AppHeader";
 import { RankingTeaser } from "@/components/RankingTeaser";
+import { StepsCard, StepsSheet } from "@/components/Steps";
+import { fetchSteps } from "@/lib/steps";
 import { supabase } from "@/lib/supabase";
 import { computeEnergy, macroTargets } from "@/lib/tdee";
 import { INTENSITY_LABEL, findActivity, formatDuration } from "@/lib/exercises";
 import { MEAL_TYPE_LABEL, type Exercise, type Meal } from "@/lib/types";
-import { addDays, dayLabel, fmt, isSameDay, startOfDay, timeLabel, weekdayShort } from "@/lib/dates";
+import { addDays, dayLabel, fmt, isSameDay, startOfDay, timeLabel, toISODate, weekdayShort } from "@/lib/dates";
 
 export default function Home() {
   const router = useRouter();
@@ -26,6 +28,8 @@ export default function Home() {
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [weekEaten, setWeekEaten] = useState<number[]>(Array(7).fill(0));
   const [weekExercise, setWeekExercise] = useState<number[]>(Array(7).fill(0));
+  const [steps, setSteps] = useState({ steps: 0, calories: 0 });
+  const [stepsOpen, setStepsOpen] = useState(false);
   const [loadedDay, setLoadedDay] = useState<string | null>(null);
   const [addMealOpen, setAddMealOpen] = useState(false);
   const [selectedMeal, setSelectedMeal] = useState<Meal | null>(null);
@@ -52,6 +56,7 @@ export default function Home() {
       setWeekExercise(res.exercise);
       setMeals(res.meals);
       setExercises(res.exercises);
+      setSteps(res.steps);
       setLoadedDay(day.toDateString());
     });
     return () => {
@@ -68,7 +73,9 @@ export default function Home() {
   );
 
   const consumed = meals.reduce((s, m) => s + m.calories, 0);
-  const exerciseKcal = exercises.reduce((s, e) => s + e.calories, 0);
+  const workoutKcal = exercises.reduce((s, e) => s + e.calories, 0);
+  // exercícios + passos acima do dia a dia
+  const exerciseKcal = workoutKcal + steps.calories;
   const protein = meals.reduce((s, m) => s + Number(m.protein_g ?? 0), 0);
   const carbs = meals.reduce((s, m) => s + Number(m.carbs_g ?? 0), 0);
   const fat = meals.reduce((s, m) => s + Number(m.fat_g ?? 0), 0);
@@ -84,6 +91,8 @@ export default function Home() {
     return { date: d, label: weekdayShort(d), calories: weekEaten[i], burned: energy.tdee + weekExercise[i] };
   });
   const firstName = profile.name.split(" ")[0];
+  const activityWord =
+    steps.calories > 0 && workoutKcal > 0 ? "exercício e passos" : steps.calories > 0 ? "passos" : "exercício";
   const openNewExercise = () => setExerciseSheet({ open: true, exercise: null });
 
   return (
@@ -137,15 +146,15 @@ export default function Home() {
               <Stat
                 label="Gasto"
                 value={burned}
-                hint={exerciseKcal > 0 ? `${fmt(energy.tdee)} + ${fmt(exerciseKcal)} de exercício` : "estimado para o dia"}
+                hint={exerciseKcal > 0 ? `${fmt(energy.tdee)} + ${fmt(exerciseKcal)} de ${activityWord}` : "estimado para o dia"}
               />
               <Stat label="Consumido" value={consumed} hint={`${meals.length} refeiç${meals.length === 1 ? "ão" : "ões"}`} />
-              <Stat label="Meta" value={target} hint={exerciseKcal > 0 ? "ajustada pelo exercício" : "para seu objetivo"} />
+              <Stat label="Meta" value={target} hint={exerciseKcal > 0 ? `ajustada ${activityWord === "passos" ? "pelos passos" : "pelo exercício"}` : "para seu objetivo"} />
             </dl>
           </div>
           {exerciseKcal > 0 && (
             <p className="mt-4 flex items-center gap-2 rounded-xl bg-orange-50 px-3 py-2 text-sm text-orange-800 ring-1 ring-orange-100 sm:hidden">
-              <Dumbbell className="h-4 w-4 shrink-0" /> +{fmt(exerciseKcal)} kcal gastos com exercício
+              <Dumbbell className="h-4 w-4 shrink-0" /> +{fmt(exerciseKcal)} kcal gastos com {activityWord}
             </p>
           )}
           <div className="mt-6">
@@ -153,7 +162,7 @@ export default function Home() {
             {isToday && (
               <p className="mt-2 px-1 text-xs text-stone-400">
                 O saldo compara o que você comeu até agora com o gasto estimado do dia inteiro
-                {exerciseKcal > 0 ? ", somado aos exercícios" : ""}.
+                {exerciseKcal > 0 ? `, somado ${activityWord === "passos" ? "aos passos" : "à atividade física"}` : ""}.
               </p>
             )}
           </div>
@@ -225,7 +234,12 @@ export default function Home() {
 
       {/* Exercícios */}
       <section className="mt-8">
-        <SectionHeader title="Exercícios" onAdd={openNewExercise} tone="orange" />
+        <SectionHeader title="Exercícios e passos" onAdd={openNewExercise} tone="orange" />
+        {!loadingDay && (
+          <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <StepsCard steps={steps.steps} profile={profile} onOpen={() => setStepsOpen(true)} />
+          </div>
+        )}
         {loadingDay ? (
           <Skeleton />
         ) : exercises.length === 0 ? (
@@ -287,6 +301,15 @@ export default function Home() {
 
       <AddMealSheet open={addMealOpen} onClose={() => setAddMealOpen(false)} onSaved={loadData} day={day} />
       <MealDetailSheet meal={selectedMeal} onClose={() => setSelectedMeal(null)} onChanged={loadData} />
+      <StepsSheet
+        open={stepsOpen}
+        day={day}
+        current={steps.steps}
+        userId={session.user.id}
+        profile={profile}
+        onClose={() => setStepsOpen(false)}
+        onChanged={loadData}
+      />
       <ExerciseSheet
         open={exerciseSheet.open}
         exercise={exerciseSheet.exercise}
@@ -373,7 +396,7 @@ function dayIndex(iso: string, weekStart: Date) {
 async function fetchWeek(day: Date) {
   const weekStart = addDays(day, -6);
   const dayEnd = addDays(day, 1);
-  const [mealsRes, exRes] = await Promise.all([
+  const [mealsRes, exRes, stepsRows] = await Promise.all([
     supabase
       .from("cc_meals")
       .select("*")
@@ -386,6 +409,7 @@ async function fetchWeek(day: Date) {
       .gte("done_at", weekStart.toISOString())
       .lt("done_at", dayEnd.toISOString())
       .order("done_at", { ascending: true }),
+    fetchSteps(weekStart, day).catch(() => []),
   ]);
 
   const allMeals = (mealsRes.data ?? []) as Meal[];
@@ -400,10 +424,18 @@ async function fetchWeek(day: Date) {
     const i = dayIndex(e.done_at, weekStart);
     if (i >= 0 && i < 7) exercise[i] += e.calories;
   }
+  const dayKey = toISODate(day);
+  let steps = { steps: 0, calories: 0 };
+  for (const st of stepsRows) {
+    const i = dayIndex(st.day + "T12:00:00", weekStart);
+    if (i >= 0 && i < 7) exercise[i] += st.calories;
+    if (st.day === dayKey) steps = { steps: st.steps, calories: st.calories };
+  }
   return {
     eaten,
     exercise,
     meals: allMeals.filter((m) => isSameDay(new Date(m.eaten_at), day)),
     exercises: allEx.filter((e) => isSameDay(new Date(e.done_at), day)),
+    steps,
   };
 }
