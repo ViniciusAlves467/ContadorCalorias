@@ -54,7 +54,7 @@ export interface MealAnalysis {
   protein_g: number;
   carbs_g: number;
   fat_g: number;
-  confidence: "alta" | "média" | "baixa" | "manual" | "aprendido";
+  confidence: "alta" | "média" | "baixa" | "manual" | "aprendido" | "rotulo";
   notes: string;
 }
 

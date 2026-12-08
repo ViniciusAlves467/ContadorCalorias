@@ -113,6 +113,13 @@ export function ConfidenceBadge({ value }: { value: string | null }) {
       </span>
     );
   }
+  if (value === "rotulo") {
+    return (
+      <span className="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-1 text-xs font-medium text-sky-700 ring-1 ring-sky-200">
+        Lido do rótulo
+      </span>
+    );
+  }
   if (value === "manual") {
     return (
       <span className="inline-flex items-center rounded-full bg-stone-100 px-2.5 py-1 text-xs font-medium text-stone-600 ring-1 ring-stone-200">

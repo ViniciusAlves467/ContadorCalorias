@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Camera, GraduationCap, ImagePlus, ListChecks, PencilLine, RotateCcw, Sparkles } from "lucide-react";
+import { Camera, GraduationCap, ImagePlus, ListChecks, PencilLine, RotateCcw, ScanText, Sparkles } from "lucide-react";
 import { Sheet } from "./Sheet";
 import { ConfidenceBadge, ItemsList, MealFields, parseNum, type MealDraft } from "./MealFields";
 import { ErrorBox, Spinner, inputClass, primaryButton, secondaryButton } from "./ui";
 import { FoodSuggestions } from "./FoodSuggestions";
 import { ManualPicker } from "./ManualPicker";
+import { LabelButton, LabelReader } from "./LabelReader";
 import { AiUnavailableError, analyzeMeal } from "@/lib/api";
 import { compressImage } from "@/lib/image";
 import { supabase } from "@/lib/supabase";
@@ -23,7 +24,7 @@ import {
 import { guessMealType, type MealAnalysis, type MealItem } from "@/lib/types";
 import { isSameDay, toLocalInputValue } from "@/lib/dates";
 
-type Step = "pick" | "describe" | "recognizing" | "suggest" | "analyzing" | "manual" | "review";
+type Step = "pick" | "describe" | "recognizing" | "suggest" | "analyzing" | "manual" | "label" | "review";
 
 // A IA paga (Claude) fica desligada por padrão. Para usar, configure a chave
 // ANTHROPIC_API_KEY no Supabase e NEXT_PUBLIC_CLAUDE_AI=on na Vercel.
@@ -73,6 +74,9 @@ function AddMealContent({ onClose, onSaved, day }: Props) {
   const [saving, setSaving] = useState(false);
   const [manualInitial, setManualInitial] = useState<MealItem[] | undefined>(undefined);
   const [aiOff, setAiOff] = useState(!CLAUDE_ENABLED || aiUnavailable);
+  // rótulo: "replace" usa só o produto do rótulo; "append" soma ao que já está na refeição
+  const [labelMode, setLabelMode] = useState<"replace" | "append">("replace");
+  const [labelReturn, setLabelReturn] = useState<Step>("pick");
   const cameraRef = useRef<HTMLInputElement>(null);
   const galleryRef = useRef<HTMLInputElement>(null);
 
@@ -172,6 +176,25 @@ function AddMealContent({ onClose, onSaved, day }: Props) {
     if (manualInitial) setEdited(true);
     else setChosen(null);
     goReview(analysisFromItems(items, chosen && manualInitial ? "aprendido" : "manual"), keep);
+  }
+
+  function openLabel(mode: "replace" | "append") {
+    setError(null);
+    setLabelMode(mode);
+    setLabelReturn(step);
+    setStep("label");
+  }
+
+  function finishLabel(item: MealItem) {
+    setError(null);
+    if (labelMode === "append" && analysis) {
+      setEdited(true);
+      const conf = analysis.confidence === "aprendido" || analysis.confidence === "rotulo" ? analysis.confidence : "manual";
+      goReview(analysisFromItems([...analysis.items, item], conf), true);
+      return;
+    }
+    setChosen(null);
+    goReview(analysisFromItems([item], "rotulo", item.name));
   }
 
   async function runAnalysis() {
@@ -305,6 +328,7 @@ function AddMealContent({ onClose, onSaved, day }: Props) {
               </button>
             )}
           </div>
+          <LabelButton onClick={() => openLabel("replace")}>Ler rótulo de um produto</LabelButton>
           <ErrorBox message={error} />
           <Link
             href="/treinar"
@@ -382,6 +406,7 @@ function AddMealContent({ onClose, onSaved, day }: Props) {
           >
             <ListChecks className="h-4 w-4" /> {suggestions.length > 0 ? "Não é nenhum desses" : "Escolher alimentos"}
           </button>
+          <LabelButton onClick={() => openLabel("replace")}>Ler o rótulo (2ª foto)</LabelButton>
           {!aiOff && (
             <button type="button" className={secondaryButton} onClick={runAnalysis}>
               <Sparkles className="h-4 w-4" /> Analisar com IA avançada
@@ -403,6 +428,14 @@ function AddMealContent({ onClose, onSaved, day }: Props) {
           photoUrl={photo?.url}
           initial={manualInitial}
           onDone={finishManual}
+        />
+      )}
+
+      {step === "label" && (
+        <LabelReader
+          defaultName={labelMode === "replace" ? (chosen?.label ?? "") : ""}
+          onDone={finishLabel}
+          onCancel={() => setStep(labelReturn)}
         />
       )}
 
@@ -458,6 +491,13 @@ function AddMealContent({ onClose, onSaved, day }: Props) {
             className="w-full rounded-xl py-2 text-center text-sm font-medium text-emerald-700 hover:bg-emerald-50"
           >
             <ListChecks className="mr-1.5 inline h-4 w-4" /> Ajustar alimentos e porções
+          </button>
+          <button
+            type="button"
+            onClick={() => openLabel("append")}
+            className="-mt-3 w-full rounded-xl py-2 text-center text-sm font-medium text-sky-700 hover:bg-sky-50"
+          >
+            <ScanText className="mr-1.5 inline h-4 w-4" /> Adicionar item pelo rótulo
           </button>
 
           <details className="group rounded-2xl ring-1 ring-stone-200 open:bg-stone-50/50" open>

@@ -18,9 +18,14 @@ App web (só para a família) para:
    Calculado no banco pela função `cc_family_ranking` — ninguém vê o que o outro comeu.
 6. **Dashboard** (`/dashboard`) filtrável por datas: médias, saldo do período, pontuação, gráfico
    consumo × meta, macros, refeições, dia da semana, alimentos frequentes, exercícios e peso.
-7. **Treinar** (`/treinar`): ensinar um prato com 3–5 fotos, testar o reconhecimento e ver/apagar
+7. **Rótulo como 2ª foto:** para produtos embalados, fotografe a tabela nutricional. O texto é lido
+   **no celular** (Tesseract OCR em português, gratuito; ~5 MB baixados só na primeira vez), os valores
+   por porção são preenchidos e conferidos (calorias ≈ 4×carbo + 4×proteína + 9×gordura corrige
+   vírgulas perdidas), e a pessoa diz quanto comeu (½, 1, 2 porções ou em gramas). Dá para usar
+   só o rótulo, ou somar um item pelo rótulo a um prato reconhecido. A foto do rótulo também não é guardada.
+8. **Treinar** (`/treinar`): ensinar um prato com 3–5 fotos, testar o reconhecimento e ver/apagar
    os pratos que o app conhece. O que uma pessoa ensina vale para a família toda.
-8. **Tutorial em `/instalar`** para colocar o app na tela inicial (iPhone ou Android).
+9. **Tutorial em `/instalar`** para colocar o app na tela inicial (iPhone ou Android).
 
 As fotos nunca saem do celular e não são guardadas — só a impressão digital, o nome do prato e
 os alimentos (tabela `cc_food_samples`).
@@ -31,7 +36,9 @@ os alimentos (tabela `cc_food_samples`).
 - **Supabase** — login, banco Postgres (com RLS) e Edge Functions
 - **MediaPipe Tasks Vision** (gratuito, no navegador) — embeddings das fotos; o modelo fica em
   `public/models/food-embedder-large.tflite` e o wasm é copiado para `public/mediapipe` no `dev`/`build`
-  (`scripts/copy-mediapipe.mjs`)
+  (`scripts/copy-assets.mjs`)
+- **Tesseract.js** (gratuito, no navegador) — leitura do rótulo; arquivos copiados para
+  `public/tesseract` no `dev`/`build`
 - **pgvector** — busca dos pratos parecidos (`cc_match_food`)
 - **Claude API** (opcional, desligado) — análise por IA paga numa Edge Function
 
@@ -39,7 +46,8 @@ os alimentos (tabela `cc_food_samples`).
 src/app/            páginas: / (hoje), /dashboard, /ranking, /treinar, /entrar, /perfil, /instalar
 src/components/     telas e componentes
 src/lib/            TDEE, exercícios (METs), alimentos, cliente Supabase, imagem,
-                    embedder.ts (modelo de visão) e foodlib.ts (biblioteca de pratos)
+                    embedder.ts (modelo de visão), foodlib.ts (biblioteca de pratos),
+                    ocr.ts + nutritionLabel.ts (leitura do rótulo)
 supabase/migrations SQL do banco (tabelas cc_*, RLS)
 supabase/functions  cc-analyze-meal (IA) e cc-family-signup (cadastro com código da família)
 ```
