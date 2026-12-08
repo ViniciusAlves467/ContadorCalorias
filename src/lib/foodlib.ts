@@ -3,8 +3,12 @@ import { toPgVector } from "./embedder";
 import { normalize } from "./foods";
 import type { MealAnalysis, MealItem } from "./types";
 
-/** Abaixo disso a foto não é considerada parecida com nenhum prato ensinado */
-export const MIN_SIMILARITY = 0.45;
+/**
+ * Abaixo disso a foto não é considerada parecida com nenhum prato ensinado.
+ * Calibrado com 130 fotos de teste (Food-101) contra 50 exemplos de 15 pratos:
+ * ≥ 0,55 o 1º palpite acertou 19/19; 0,45–0,55 acertou 23/29; 0,30–0,45 ~50%.
+ */
+export const MIN_SIMILARITY = 0.3;
 /** Acima disso um exemplo novo quase igual ao que já existe não é salvo de novo */
 export const DUPLICATE_SIMILARITY = 0.97;
 
@@ -34,8 +38,8 @@ interface MatchRow {
 }
 
 export function similarityLevel(sim: number) {
-  if (sim >= 0.75) return { label: "Muito parecido", tone: "bg-emerald-50 text-emerald-700 ring-emerald-200" };
-  if (sim >= 0.6) return { label: "Parecido", tone: "bg-sky-50 text-sky-700 ring-sky-200" };
+  if (sim >= 0.55) return { label: "Muito parecido", tone: "bg-emerald-50 text-emerald-700 ring-emerald-200" };
+  if (sim >= 0.45) return { label: "Parecido", tone: "bg-sky-50 text-sky-700 ring-sky-200" };
   return { label: "Pode ser", tone: "bg-stone-100 text-stone-600 ring-stone-200" };
 }
 

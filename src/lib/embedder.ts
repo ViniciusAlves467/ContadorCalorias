@@ -1,15 +1,15 @@
 "use client";
 
 // Reconhecimento de pratos 100% gratuito e no próprio celular.
-// Um modelo de visão pequeno (MobileNetV3, via MediaPipe) transforma a foto numa
+// Um modelo de visão gratuito (MobileNetV3 Large, via MediaPipe) transforma a foto numa
 // "impressão digital" (vetor de números). A foto nunca sai do aparelho: só o vetor
 // vai para o banco, onde é comparado com os pratos que a família já ensinou.
 
 import type { ImageEmbedder } from "@mediapipe/tasks-vision";
 
 const WASM_PATH = "/mediapipe";
-const MODEL_PATH = "/models/food-embedder.tflite";
-export const EMBEDDING_DIM = 1024;
+const MODEL_PATH = "/models/food-embedder-large.tflite";
+export const EMBEDDING_DIM = 1280;
 
 let embedderPromise: Promise<ImageEmbedder> | null = null;
 let ready = false;
@@ -18,7 +18,7 @@ export function embedderReady() {
   return ready;
 }
 
-/** Carrega o modelo (baixa ~4 MB na primeira vez; depois fica no cache do navegador). */
+/** Carrega o modelo (baixa ~11 MB na primeira vez; depois fica no cache do navegador). */
 export function loadEmbedder(): Promise<ImageEmbedder> {
   if (!embedderPromise) {
     embedderPromise = (async () => {

@@ -5,8 +5,8 @@ App web (só para a família) para:
 1. **Cadastrar** sexo, nascimento, altura, peso, nível de atividade e objetivo → calcula o
    **gasto calórico diário** (Mifflin-St Jeor × fator de atividade) e uma meta de consumo.
 2. **Registrar refeições por foto com reconhecimento gratuito** → um modelo de visão
-   (MediaPipe / MobileNetV3, ~4 MB) roda **no próprio celular** e transforma a foto numa
-   “impressão digital” (vetor de 1024 números). O app compara com os pratos que a família já
+   (MediaPipe / MobileNetV3 Large, ~11 MB, baixado uma vez) roda **no próprio celular** e transforma a foto numa
+   “impressão digital” (vetor de 1280 números). O app compara com os pratos que a família já
    ensinou (pgvector no Supabase) e sugere “Parece com…”, com alimentos e porções; a pessoa
    escolhe a porção (metade, igual, 1,5×, 2×) e salva. Prato desconhecido → escolhe os alimentos
    uma vez e o app aprende. Toda refeição salva com foto vira um novo exemplo.
@@ -30,7 +30,7 @@ os alimentos (tabela `cc_food_samples`).
 - **Next.js** (App Router, TypeScript, Tailwind) — hospedado na **Vercel**
 - **Supabase** — login, banco Postgres (com RLS) e Edge Functions
 - **MediaPipe Tasks Vision** (gratuito, no navegador) — embeddings das fotos; o modelo fica em
-  `public/models/food-embedder.tflite` e o wasm é copiado para `public/mediapipe` no `dev`/`build`
+  `public/models/food-embedder-large.tflite` e o wasm é copiado para `public/mediapipe` no `dev`/`build`
   (`scripts/copy-mediapipe.mjs`)
 - **pgvector** — busca dos pratos parecidos (`cc_match_food`)
 - **Claude API** (opcional, desligado) — análise por IA paga numa Edge Function
@@ -51,7 +51,7 @@ supabase/functions  cc-analyze-meal (IA) e cc-family-signup (cadastro com códig
 2. Publique as funções `cc-analyze-meal` (verify JWT **ligado**) e `cc-family-signup` (verify JWT **desligado**).
 3. **Código da família:** fica na tabela `cc_config` (só as Edge Functions leem). Para trocar:
    `update public.cc_config set value = 'NOVO-CODIGO' where key = 'family_code';`
-4. **Reconhecimento:** a migração `0006_food_samples.sql` liga a extensão `vector` (schema
+4. **Reconhecimento:** as migrações `0006_food_samples.sql` e `0007_food_embedder_large.sql` ligam a extensão `vector` (schema
    `extensions`) e cria `cc_food_samples` + `cc_match_food`. Não precisa de chave nem custa nada.
    Quando não há sugestão, a pessoa escolhe os alimentos numa tabela de alimentos brasileiros
    comuns (valores TACO/USDA) ou digita as calorias do rótulo.
